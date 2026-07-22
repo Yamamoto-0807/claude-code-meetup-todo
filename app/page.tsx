@@ -3,8 +3,15 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Todo } from "@/lib/store";
 import { formatDue, isOverdue, todayStr } from "@/lib/date";
+import {
+  DEFAULT_PRIORITY,
+  PRIORITY_LABELS,
+  sortByPriority,
+  type Priority,
+} from "@/lib/priority";
 
 type Filter = "all" | "active" | "done";
+type Sort = "created" | "priority";
 
 const FILTER_LABELS: { key: Filter; label: string }[] = [
   { key: "all", label: "すべて" },
@@ -12,11 +19,20 @@ const FILTER_LABELS: { key: Filter; label: string }[] = [
   { key: "done", label: "完了済み" },
 ];
 
+const SORT_LABELS: { key: Sort; label: string }[] = [
+  { key: "created", label: "作成順" },
+  { key: "priority", label: "優先度順" },
+];
+
+const PRIORITY_OPTIONS: Priority[] = ["high", "medium", "low"];
+
 export default function Home() {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const [priority, setPriority] = useState<Priority>(DEFAULT_PRIORITY);
   const [filter, setFilter] = useState<Filter>("all");
+  const [sort, setSort] = useState<Sort>("created");
   const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
@@ -34,7 +50,7 @@ export default function Home() {
     const res = await fetch("/api/todos", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, dueDate }),
+      body: JSON.stringify({ title, dueDate, priority }),
     });
     if (!res.ok) {
       const body = await res.json();
@@ -43,6 +59,7 @@ export default function Home() {
     }
     setTitle("");
     setDueDate("");
+    setPriority(DEFAULT_PRIORITY);
     await refresh();
   }
 
@@ -60,11 +77,12 @@ export default function Home() {
   const doneCount = todos.filter((t) => t.completed).length;
   let summaryText = `${doneCount} / ${todos.length} 件完了`;
 
-  const visible = todos.filter((t) => {
+  const filtered = todos.filter((t) => {
     if (filter === "active") return t.completed;
     if (filter === "done") return !t.completed;
     return true;
   });
+  const visible = sort === "priority" ? sortByPriority(filtered) : filtered;
 
   return (
     <main>
@@ -81,6 +99,17 @@ export default function Home() {
           value={dueDate}
           onChange={(e) => setDueDate(e.target.value)}
         />
+        <select
+          value={priority}
+          aria-label="優先度"
+          onChange={(e) => setPriority(e.target.value as Priority)}
+        >
+          {PRIORITY_OPTIONS.map((p) => (
+            <option key={p} value={p}>
+              {PRIORITY_LABELS[p]}
+            </option>
+          ))}
+        </select>
         <button type="submit">追加</button>
       </form>
       {error && <p className="error">{error}</p>}
@@ -95,6 +124,17 @@ export default function Home() {
           </button>
         ))}
       </div>
+      <div className="sorts">
+        {SORT_LABELS.map((s) => (
+          <button
+            key={s.key}
+            className={sort === s.key ? "active" : ""}
+            onClick={() => setSort(s.key)}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
       <ul className="todo-list">
         {visible.map((t) => (
           <li key={t.id} className={`todo-item${t.completed ? " completed" : ""}`}>
@@ -104,6 +144,9 @@ export default function Home() {
               onChange={() => toggle(t.id)}
             />
             <span className="title">{t.title}</span>
+            <span className={`badge-priority priority-${t.priority}`}>
+              {PRIORITY_LABELS[t.priority]}
+            </span>
             {!t.completed && isOverdue(t.dueDate, today) && (
               <span className="badge-overdue">期限切れ</span>
             )}
