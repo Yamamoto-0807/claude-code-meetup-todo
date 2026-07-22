@@ -8,7 +8,7 @@ export async function PATCH(
   const { id } = await params;
   const updated = await toggleTodo(id);
   if (!updated) {
-    return NextResponse.json({ error: "not found" }, { status: 404 });
+    return NextResponse.json({ error: "タスクが見つかりません" }, { status: 404 });
   }
   return NextResponse.json(updated);
 }
@@ -20,7 +20,7 @@ export async function DELETE(
   const { id } = await params;
   const ok = await deleteTodo(id);
   if (!ok) {
-    return NextResponse.json({ error: "not found" }, { status: 404 });
+    return NextResponse.json({ error: "タスクが見つかりません" }, { status: 404 });
   }
   return NextResponse.json({ ok: true });
 }
